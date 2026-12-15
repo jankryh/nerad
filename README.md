@@ -19,7 +19,7 @@ React/Vite aplikace pro zobrazení nejbližších odjezdů vlaků **S4** a autob
 - Axios (HTTP client)
 - Vitest (testy)
 - ESLint 10 (flat config)
-- Vercel (deployment + serverless API proxy)
+- Cloudflare Workers (static assets + API proxy)
 
 ## Rychlý start
 
@@ -43,7 +43,7 @@ VITE_PID_API_BASE_URL=/api
 ```
 
 - frontend volá `/api/*`
-- Vite dev proxy (lokálně) / Vercel serverless function (produkce) přidá `X-Access-Token` server-side
+- Vite dev proxy (lokálně) / Cloudflare Worker (produkce) přidá `X-Access-Token` server-side
 - API klíč se nedostane do browser bundlu
 
 ### Přímý režim (jen lokální test)
@@ -57,18 +57,22 @@ Klíč je veřejně dostupný klientovi — jen pro neveřejné demo.
 
 ## Deployment
 
-Projekt je nasazený na **Vercel** s automatickým deployem přes GitHub.
+Projekt běží na **Cloudflare Workers** (static assets + Worker) na `https://nerad.kryhut.dev`.
 
-### Vercel setup
+### Cloudflare setup
 
-1. Propoj repo na Vercelu
-2. Framework: Vite (auto-detect)
-3. Environment variables:
-   - `PID_API_KEY` — PID Golemio API klíč
-   - `VITE_PID_API_BASE_URL` = `/api`
-4. Push na `main` → automatický deploy
+```bash
+npx wrangler login
+npx wrangler secret put PID_API_KEY   # Golemio API klíč
+npm run deploy                        # vite build + wrangler deploy
+```
 
-Serverless function `api/departureboards.js` proxuje requesty na `https://api.golemio.cz/v2/*`.
+- `wrangler.jsonc` — assets z `dist/`, SPA fallback, `/api/*` jde přes Worker, custom domain `nerad.kryhut.dev`
+- `worker/index.js` — routuje `/api/departureboards` a `/api/vehicleposition` na handlery v `api/`, edge cache podle `s-maxage`
+- bezpečnostní hlavičky v `public/_headers`
+- lokálně s API: `cp .env .dev.vars && npm run dev:worker` (http://localhost:8787)
+
+Handlery v `api/` proxují requesty na `https://api.golemio.cz/v2/*` a validují parametry.
 
 ### CI
 

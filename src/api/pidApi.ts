@@ -463,7 +463,7 @@ export const calculateTravelTime = async (
   }
 };
 
-// ponytail: always the same-origin serverless proxy; the Vite dev proxy rewrites /api to Golemio, so use `vercel dev` locally.
+// ponytail: always the same-origin serverless proxy; the Vite dev proxy rewrites /api to Golemio, so use `npm run dev:worker` locally.
 export const getVehiclePosition = async (tripId: string): Promise<VehiclePosition | null> => {
   const response = await fetch(`/api/vehicleposition?tripId=${encodeURIComponent(tripId)}`, {
     headers: { Accept: 'application/json' },

@@ -85,3 +85,7 @@ dist
 tmp/
 temp/
 .omc/
+
+# Wrangler
+.dev.vars
+.wrangler/
