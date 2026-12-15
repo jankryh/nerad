@@ -1,7 +1,7 @@
 /* global self, caches, Headers, Response, URLSearchParams */
 // Bump on SW logic changes; activate deletes every other cache.
 // ponytail: hashed assets from older deploys pile up within one version; bump CACHE to purge.
-const CACHE = 'nerad-v2';
+const CACHE = 'nerad-v3';
 const CACHE_DATE = 'x-sw-cache-date';
 
 self.addEventListener('install', (event) => {
@@ -44,7 +44,8 @@ async function cacheFirst(request) {
   const cached = await caches.match(request);
   if (cached) return cached;
   const res = await fetch(request);
-  if (res.ok) {
+  // Never cache an HTML fallback under an asset URL (it would break the script permanently).
+  if (res.ok && !res.headers.get('content-type')?.includes('text/html')) {
     const cache = await caches.open(CACHE);
     await cache.put(request, res.clone());
   }

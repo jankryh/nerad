@@ -9,6 +9,10 @@ const ROUTES = {
   '/api/vehicleposition': vehicleposition,
 };
 
+// Only params the handlers read, so extra params cannot bust the edge cache.
+const CACHE_KEY_PARAMS = ['ids[]', 'minutesBefore', 'limit', 'minutesAfter', 'mode', 'order', 'tripId'];
+const ORIGIN_CACHE_CONTROL = 'x-origin-cache-control';
+
 // Vercel-style req.query: repeated keys become arrays.
 function toQuery(searchParams) {
   const query = {};
@@ -26,7 +30,7 @@ function toQuery(searchParams) {
 function createResponse() {
   let status = 200;
   let body = null;
-  const headers = new Headers();
+  const headers = new Headers({ 'x-content-type-options': 'nosniff' });
   const res = {
     status(code) { status = code; return res; },
     setHeader(name, value) { headers.set(name, value); return res; },
@@ -41,9 +45,43 @@ function createResponse() {
 }
 
 // Vercel's edge honoured s-maxage; emulate it with the Workers Cache API (custom domain only).
+// stale-while-revalidate is not supported by the Cache API and is effectively dropped.
 function edgeTtl(response) {
   const match = /s-maxage=(\d+)/.exec(response.headers.get('cache-control') ?? '');
   return response.status === 200 && match ? Number(match[1]) : 0;
+}
+
+function cacheKeyFor(url) {
+  const key = new URL(url.origin + url.pathname);
+  for (const name of CACHE_KEY_PARAMS) {
+    for (const value of url.searchParams.getAll(name)) key.searchParams.append(name, value);
+  }
+  return new Request(key.toString(), { method: 'GET' });
+}
+
+// The edge copy carries a max-age for the Cache API (and the zone's Browser Cache TTL rewrites it);
+// browsers must never see it, otherwise polling is answered from the HTTP cache with frozen data.
+function fromEdgeCache(cached) {
+  const response = new Response(cached.body, cached);
+  response.headers.set('cache-control', cached.headers.get(ORIGIN_CACHE_CONTROL) ?? 'no-cache');
+  response.headers.delete(ORIGIN_CACHE_CONTROL);
+  return response;
+}
+
+// Missing hashed assets must 404, not fall back to the SPA shell (the SW would cache HTML as JS).
+async function serveAsset(request, url, env) {
+  const response = await env.ASSETS.fetch(request);
+  if (url.pathname.startsWith('/assets/') && response.headers.get('content-type')?.includes('text/html')) {
+    return new Response('Not found', {
+      status: 404,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  }
+  return response;
 }
 
 export default {
@@ -52,16 +90,19 @@ export default {
     const handler = ROUTES[url.pathname];
     if (!handler) {
       if (url.pathname.startsWith('/api/')) {
-        return Response.json({ error: 'Not found' }, { status: 404, headers: { 'cache-control': 'no-store' } });
+        return Response.json({ error: 'Not found' }, {
+          status: 404,
+          headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+        });
       }
-      return env.ASSETS.fetch(request);
+      return serveAsset(request, url, env);
     }
 
     const cache = globalThis.caches?.default;
-    const cacheKey = new Request(url.toString(), { method: 'GET' });
+    const cacheKey = cacheKeyFor(url);
     if (request.method === 'GET' && cache) {
       const cached = await cache.match(cacheKey);
-      if (cached) return cached;
+      if (cached) return fromEdgeCache(cached);
     }
 
     // Handlers read process.env (Vercel); bridge the Worker secret.
@@ -74,8 +115,9 @@ export default {
     const response = toResponse();
 
     const ttl = edgeTtl(response);
-    if (ttl && cache) {
+    if (request.method === 'GET' && ttl && cache) {
       const stored = new Response(response.clone().body, response);
+      stored.headers.set(ORIGIN_CACHE_CONTROL, response.headers.get('cache-control'));
       stored.headers.set('cache-control', `public, max-age=${ttl}`);
       ctx.waitUntil(cache.put(cacheKey, stored));
     }
