@@ -69,7 +69,7 @@ describe('cloudflare worker adapter', () => {
     const res = await worker.fetch(new Request(BOARD_URL), env, ctx);
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('{"departures":[]}');
-    expect(res.headers.get('cache-control')).toContain('s-maxage=15');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     const [url, init] = upstreamFetch.mock.calls[0];
     expect(String(url)).toContain('ids%5B%5D=U2823Z301');
@@ -102,8 +102,9 @@ describe('cloudflare worker adapter', () => {
 
     it('stores a 200 and serves the HIT without a browser max-age', async () => {
       upstreamFetch.mockResolvedValue(upstreamOk());
-      await worker.fetch(new Request(BOARD_URL), env, ctx);
+      const miss = await worker.fetch(new Request(BOARD_URL), env, ctx);
       expect(cache.put).toHaveBeenCalledOnce();
+      expect(miss.headers.get('cache-control')).not.toMatch(/s-maxage|stale-while-revalidate/);
 
       // Simulate the zone Browser Cache TTL rewriting the stored header.
       const [key] = [...cache.store.keys()];
@@ -117,7 +118,8 @@ describe('cloudflare worker adapter', () => {
       expect(await hit.text()).toBe('{"departures":[]}');
       const cacheControl = hit.headers.get('cache-control');
       expect(cacheControl).not.toMatch(/(^|[ ,])max-age=[1-9]/);
-      expect(cacheControl).toContain('s-maxage=15');
+      expect(cacheControl).not.toMatch(/s-maxage|stale-while-revalidate/);
+      expect(cacheControl).toBe('public, max-age=0, must-revalidate');
       expect(hit.headers.get('x-origin-cache-control')).toBeNull();
     });
 

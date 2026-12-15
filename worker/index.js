@@ -59,13 +59,25 @@ function cacheKeyFor(url) {
   return new Request(key.toString(), { method: 'GET' });
 }
 
+// Edge directives (s-maxage, stale-while-revalidate, stale-if-error) are for the CDN only, like on Vercel:
+// browsers honour stale-while-revalidate too, which would answer polls from the HTTP cache with old data.
+const CLIENT_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
+
+function toClient(response) {
+  const cacheControl = response.headers.get('cache-control') ?? '';
+  if (/s-maxage|stale-while-revalidate|stale-if-error/.test(cacheControl)) {
+    response.headers.set('cache-control', CLIENT_CACHE_CONTROL);
+  }
+  return response;
+}
+
 // The edge copy carries a max-age for the Cache API (and the zone's Browser Cache TTL rewrites it);
 // browsers must never see it, otherwise polling is answered from the HTTP cache with frozen data.
 function fromEdgeCache(cached) {
   const response = new Response(cached.body, cached);
   response.headers.set('cache-control', cached.headers.get(ORIGIN_CACHE_CONTROL) ?? 'no-cache');
   response.headers.delete(ORIGIN_CACHE_CONTROL);
-  return response;
+  return toClient(response);
 }
 
 // Missing hashed assets must 404, not fall back to the SPA shell (the SW would cache HTML as JS).
@@ -121,6 +133,6 @@ export default {
       stored.headers.set('cache-control', `public, max-age=${ttl}`);
       ctx.waitUntil(cache.put(cacheKey, stored));
     }
-    return response;
+    return toClient(response);
   },
 };
