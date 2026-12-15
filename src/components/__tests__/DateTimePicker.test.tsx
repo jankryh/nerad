@@ -40,6 +40,14 @@ describe('DateTimePicker', () => {
     render(<DateTimePicker value={null} onChange={onChange} />);
 
     const input = screen.getByLabelText(/vybrat datum a čas/i) as HTMLInputElement;
+    expect(new Date(`${input.max}:00Z`).getTime() - new Date(`${input.min}:00Z`).getTime())
+      .toBeLessThanOrEqual(48 * 60 * 60 * 1000);
+
+    // A date beyond the 48 h Golemio horizon is clamped to the limit
+    fireEvent.change(input, { target: { value: '2099-01-01T10:00' } });
+    const farDate = onChange.mock.calls[0][0] as Date;
+    expect(farDate.getTime()).toBeLessThanOrEqual(Date.now() + 48 * 60 * 60 * 1000);
+    onChange.mockClear();
 
     // Value in the past should be clamped to now
     fireEvent.change(input, { target: { value: '2020-01-01T10:00' } });

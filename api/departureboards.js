@@ -1,9 +1,11 @@
 // Keep in sync with STOPS in src/constants.ts.
 const VALID_STOP_IDS = new Set(['U2823Z301', 'U480Z301', 'U100Z301', 'U2245Z2', 'U675Z12']);
 const MINUTES_PER_DAY = 1440;
-// Match the date picker and the four-hour window in the PID client.
-const MAX_SCHEDULED_OFFSET = 90 * MINUTES_PER_DAY;
+// Four-hour window in the PID client; upstream rejects minutesAfter > 4320 and minutesBefore < -4320,
+// so the largest scheduled offset is 4320 - 240 (the picker itself stops at 48 h).
 const SCHEDULED_WINDOW = 240;
+const UPSTREAM_MAX_MINUTES = 4320;
+const MAX_SCHEDULED_OFFSET = UPSTREAM_MAX_MINUTES - SCHEDULED_WINDOW;
 
 function isIntegerInRange(value, min, max) {
   return typeof value === 'string' && /^-?\d+$/.test(value) &&
@@ -33,7 +35,10 @@ export default async function handler(req, res) {
     upstreamUrl.searchParams.set('minutesBefore', minutesBefore);
   }
 
-  const maxMinutesAfter = Math.max(MINUTES_PER_DAY, SCHEDULED_WINDOW - Number(minutesBefore ?? 0));
+  const maxMinutesAfter = Math.min(
+    UPSTREAM_MAX_MINUTES,
+    Math.max(MINUTES_PER_DAY, SCHEDULED_WINDOW - Number(minutesBefore ?? 0)),
+  );
   const validators = {
     limit: (value) => isIntegerInRange(value, 1, 200),
     minutesAfter: (value) => isIntegerInRange(value, 0, maxMinutesAfter),

@@ -7,7 +7,7 @@ React/Vite aplikace pro zobrazení nejbližších odjezdů vlaků **S4** a autob
 - 2 tabule (Do Prahy / Z Prahy), vlaky S4 + autobusy 371 sloučené
 - dvousloupcový layout na desktopu, stacked na mobilu
 - zpoždění a dopočtený čas příjezdu
-- **date/time picker** — výběr libovolného budoucího data a času (live mód + plánovaný mód)
+- **date/time picker** — výběr data a času až 48 h dopředu, kam sahají data Golemia (live mód + plánovaný mód)
 - auto-refresh v live módu
 - dark/light theme
 - responsivní design (mobile-first)

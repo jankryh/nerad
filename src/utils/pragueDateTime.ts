@@ -15,7 +15,11 @@ export const formatPragueDateTime = (date: Date): string => {
   return `${year.padStart(4, '0')}-${month}-${day}T${hour}:${minute}`;
 };
 
-export const getScheduleLimit = (now: Date): Date => new Date(now.getTime() + 90 * DAY_MS);
+// Golemio departureboards only serves the current GTFS window: minutesBefore >= -4320 and
+// minutesAfter <= 4320, and the feed itself rarely has trips more than ~2 days ahead.
+export const SCHEDULE_HORIZON_MS = 2 * DAY_MS;
+
+export const getScheduleLimit = (now: Date): Date => new Date(now.getTime() + SCHEDULE_HORIZON_MS);
 
 const getPragueDateTimes = (value: string): Date[] => {
   if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return [];
