@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.5.0 - 2026-12-15
+
+### Changed
+- hosting přesunut z Vercelu na Cloudflare Workers (`nerad.kryhut.dev`)
+- date/time picker omezen na 48 h dopředu (Golemio vrací data jen ~2 dny dopředu, dřív 90 dní končilo chybou)
+
 ## v2.4.0 - 2026-05-12
 
 ### Added

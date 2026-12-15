@@ -39,7 +39,7 @@ describe('departureboards proxy', () => {
   it.each([
     [validQuery, 's-maxage=15, stale-while-revalidate=45'],
     [{ ...validQuery, minutesBefore: '0' }, 's-maxage=15'],
-    [{ ...validQuery, minutesBefore: '-4320', minutesAfter: '4560' }, 's-maxage=15'],
+    [{ ...validQuery, minutesBefore: '-4080', minutesAfter: '4320' }, 's-maxage=15'],
   ])('forwards valid queries and caches JSON responses', async (query, cacheControl) => {
     upstreamFetch.mockResolvedValue(new globalThis.Response(body, {
       headers: { 'content-type': 'application/json; charset=utf-8' },
@@ -65,6 +65,8 @@ describe('departureboards proxy', () => {
     ['array for a scalar', { limit: ['50'] }],
     ['fractional limit', { limit: '50.5' }],
     ['out-of-range minutesAfter', { minutesAfter: '1441' }],
+    ['scheduled offset beyond upstream window', { minutesBefore: '-4081', minutesAfter: '4321' }],
+    ['minutesAfter above upstream cap', { minutesBefore: '-4080', minutesAfter: '4321' }],
     ['unsupported mode', { mode: 'other' }],
     ['unsupported order', { order: 'scheduled' }],
   ])('rejects %s with 400', async (_label, override) => {

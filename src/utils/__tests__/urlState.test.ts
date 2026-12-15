@@ -20,7 +20,7 @@ describe('URL timetable state', () => {
   it.each([
     null, '', 'tomorrow', '7:30', '24:00', '07:60', '2026-11-31T07:30',
     '2026-11-22T07:30Z', '2026-11-22T07:30+01:00', '2026-11-20T07:30',
-    '2027-02-19T06:01', '9999-12-31T07:30',
+    '2026-11-23T06:01', '2027-02-19T06:00', '9999-12-31T07:30',
   ])('ignores missing, invalid or out-of-range time %s', (time) => {
     expect(parseTimeParam(time)).toBeNull();
   });
@@ -28,7 +28,7 @@ describe('URL timetable state', () => {
   it('accepts the picker boundaries at minute precision', () => {
     vi.setSystemTime(new Date('2026-11-21T05:00:35Z'));
     expect(parseTimeParam('2026-11-21T06:00')).toEqual(new Date('2026-11-21T05:00:35Z'));
-    expect(parseTimeParam('2027-02-19T06:00')).toEqual(new Date('2027-02-19T05:00:00Z'));
+    expect(parseTimeParam('2026-11-23T06:00')).toEqual(new Date('2026-11-23T05:00:00Z'));
   });
 
   it('uses today for a time that is still upcoming', () => {
